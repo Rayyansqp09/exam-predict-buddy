@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { Switch } from "@/components/ui/switch";
 import {
   ArrowLeft,
   BarChart3,
@@ -25,24 +26,31 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+
 type DashboardResponse =
   | {
     success: true;
     summary: {
       totalPurchases: number;
       paidCount: number;
+      freeDownloads: number;
       pendingCount: number;
       totalRevenue: number;
       averageOrderValue: number;
     };
     byCourse: Array<{
       course: string;
-      count: number;
+      paidCount: number;
+      freeDownloads: number;
+      totalCount: number;
       revenue: number;
     }>;
+
     bySemester: Array<{
       semester: number;
-      count: number;
+      paidCount: number;
+      freeDownloads: number;
+      totalCount: number;
       revenue: number;
     }>;
     byResourceType: Array<{
@@ -93,6 +101,9 @@ function AdminDashboardPage() {
   const [error, setError] = useState("");
   const [data, setData] =
     useState<Extract<DashboardResponse, { success: true }> | null>(null);
+
+  const [showCourseFree, setShowCourseFree] = useState(true);
+  const [showSemesterFree, setShowSemesterFree] = useState(true);
 
   useEffect(() => {
     const load = async () => {
@@ -202,29 +213,29 @@ function AdminDashboardPage() {
 
         ) : data ? (
           <div className="space-y-4">
-            
-            <div className="grid grid-cols-2 gap-2 md:gap-4 xl:grid-cols-4">
+
+            <div className="grid grid-cols-2 gap-2 md:gap-4 xl:grid-cols-5">
               <Card className="shadow-card">
-                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-5 md:px-4 md:py-4 pb-1 md:pb-2">
+                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-4 md:px-4 md:py-4 pb-1 md:pb-2">
                   <CardTitle className="flex items-center justify-between text-xs md:text-sm font-medium w-full">
-                    <span>Total Purchases</span>
+                    <span>Total Downloads</span>
                     <Users className="h-4 w-4 text-muted-foreground" />
                   </CardTitle>
                 </CardHeader>
 
                 <CardContent>
-                  <div className="text-3xl md:text-3xl font-bold mt-2 mb-2 md:mt-0 md:mb-0">
+                  <div className="text-2xl md:text-3xl font-bold mt-2 pb-0 mb-2 md:mt-0 md:mb-0">
                     {data.summary.totalPurchases}
                   </div>
 
                   <p className="text-[10px] md:text-xs text-muted-foreground">
-                    Paid + pending orders
+                    Paid + free downloads
                   </p>
                 </CardContent>
               </Card>
 
               <Card className="shadow-card">
-                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-5 md:px-4 md:py-4 pb-1 md:pb-2">
+                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-4 md:px-4 md:py-4 pb-1 md:pb-2">
                   <CardTitle className="flex items-center justify-between text-xs md:text-sm font-medium w-full">
                     <span>Paid Orders</span>
                     <CreditCard className="h-4 w-4 text-muted-foreground" />
@@ -232,7 +243,7 @@ function AdminDashboardPage() {
                 </CardHeader>
 
                 <CardContent>
-                  <div className="text-3xl md:text-3xl font-bold mt-2 mb-2 md:mt-0 md:mb-0">
+                  <div className="text-2xl md:text-3xl font-bold mt-2 pb-0 mb-2 md:mt-0 md:mb-0">
                     {data.summary.paidCount}
                   </div>
 
@@ -243,7 +254,26 @@ function AdminDashboardPage() {
               </Card>
 
               <Card className="shadow-card">
-                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-5 md:px-4 md:py-4 pb-1 md:pb-2">
+                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-4 md:px-4 md:py-4 pb-1 md:pb-2">
+                  <CardTitle className="flex items-center justify-between text-xs md:text-sm font-medium w-full">
+                    <span>Free Downloads</span>
+                    <BookOpen className="h-4 w-4 text-muted-foreground" />
+                  </CardTitle>
+                </CardHeader>
+
+                <CardContent>
+                  <div className="text-2xl md:text-3xl font-bold mt-2 pb-0 mb-2 md:mt-0 md:mb-0">
+                    {data.summary.freeDownloads}
+                  </div>
+
+                  <p className="text-[10px] md:text-xs text-muted-foreground">
+                    Downloads of free resources
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="shadow-card">
+                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-4 md:px-4 md:py-4 pb-1 md:pb-2">
                   <CardTitle className="flex items-center justify-between text-xs md:text-sm font-medium w-full">
                     <span>Pending Orders</span>
                     <Clock3 className="h-4 w-4 text-muted-foreground" />
@@ -251,7 +281,7 @@ function AdminDashboardPage() {
                 </CardHeader>
 
                 <CardContent>
-                  <div className="text-3xl md:text-3xl font-bold mt-2 mb-2 md:mt-0 md:mb-0">
+                  <div className="text-2xl md:text-3xl font-bold mt-2 pb-0 mb-2 md:mt-0 md:mb-0">
                     {data.summary.pendingCount}
                   </div>
 
@@ -262,7 +292,7 @@ function AdminDashboardPage() {
               </Card>
 
               <Card className="shadow-card">
-                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-5 md:px-4 md:py-4 pb-1 md:pb-2">
+                <CardHeader className="flex flex-row items-center justify-between space-y-1 px-4 py-4 md:px-4 md:py-4 pb-1 md:pb-2">
                   <CardTitle className="flex items-center justify-between text-xs md:text-sm font-medium w-full">
                     <span>Revenue</span>
                     <TrendingUp className="h-4 w-4 text-muted-foreground" />
@@ -270,7 +300,7 @@ function AdminDashboardPage() {
                 </CardHeader>
 
                 <CardContent>
-                  <div className="text-3xl md:text-3xl font-bold mt-2 mb-2 md:mt-0 md:mb-0">
+                  <div className="text-2xl md:text-3xl font-bold mt-2 pb-0  mb-2 md:mt-0 md:mb-0">
                     {revenueLabel}
                   </div>
 
@@ -281,37 +311,65 @@ function AdminDashboardPage() {
               </Card>
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="grid w-full min-w-0 grid-cols-1 gap-6 overflow-hidden xl:grid-cols-2">
               <Card className="shadow-card">
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="flex items-center gap-2">
                     <BarChart3 className="h-5 w-5" />
                     Sales by Course
                   </CardTitle>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">Show Free</span>
+                    <Switch
+                      checked={showCourseFree}
+                      onCheckedChange={setShowCourseFree}
+                    />
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Course</TableHead>
-                        <TableHead>Orders</TableHead>
+                        <TableHead>Paid</TableHead>
+
+                        {showCourseFree && (
+                          <>
+                            <TableHead>Free</TableHead>
+                            <TableHead>Total</TableHead>
+                          </>
+                        )}
+
                         <TableHead className="text-right">Revenue</TableHead>
                       </TableRow>
                     </TableHeader>
+
                     <TableBody>
                       {data.byCourse.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={3} className="text-muted-foreground">
-                            No paid orders yet.
+                          <TableCell
+                            colSpan={showCourseFree ? 5 : 3}
+                            className="text-muted-foreground"
+                          >
+                            No sales or downloads yet.
                           </TableCell>
                         </TableRow>
                       ) : (
                         data.byCourse.map((row) => (
                           <TableRow key={row.course}>
-                            <TableCell className="font-medium">
-                              {row.course}
-                            </TableCell>
-                            <TableCell>{row.count}</TableCell>
+                            <TableCell className="font-medium">{row.course}</TableCell>
+                            <TableCell>{row.paidCount}</TableCell>
+
+                            {showCourseFree && (
+                              <>
+                                <TableCell>{row.freeDownloads}</TableCell>
+                                <TableCell className="font-semibold">
+                                  {row.totalCount}
+                                </TableCell>
+                              </>
+                            )}
+
                             <TableCell className="text-right">
                               {fmt(row.revenue)}
                             </TableCell>
@@ -335,15 +393,18 @@ function AdminDashboardPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Semester</TableHead>
-                        <TableHead>Orders</TableHead>
+                        <TableHead>Paid</TableHead>
+                        <TableHead>Free</TableHead>
+                        <TableHead>Total</TableHead>
                         <TableHead className="text-right">Revenue</TableHead>
                       </TableRow>
                     </TableHeader>
+
                     <TableBody>
                       {data.bySemester.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={3} className="text-muted-foreground">
-                            No paid orders yet.
+                          <TableCell colSpan={5} className="text-muted-foreground">
+                            No sales or downloads yet.
                           </TableCell>
                         </TableRow>
                       ) : (
@@ -352,7 +413,9 @@ function AdminDashboardPage() {
                             <TableCell className="font-medium">
                               Semester {row.semester}
                             </TableCell>
-                            <TableCell>{row.count}</TableCell>
+                            <TableCell>{row.paidCount}</TableCell>
+                            <TableCell>{row.freeDownloads}</TableCell>
+                            <TableCell className="font-semibold">{row.totalCount}</TableCell>
                             <TableCell className="text-right">
                               {fmt(row.revenue)}
                             </TableCell>

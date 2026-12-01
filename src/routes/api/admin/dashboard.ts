@@ -49,35 +49,61 @@ export const Route = createFileRoute("/api/admin/dashboard")({
             );
           }
 
+          const { data: freeResources, error: freeResourcesError } =
+            await supabaseAdmin
+              .from("resources")
+              .select("course,semester,download_count")
+              .eq("access_type", "free")
+              .eq("is_published", true);
+
+          if (freeResourcesError) {
+            throw new Error(freeResourcesError.message);
+          }
+
           const purchases = (data as PurchaseRow[] | null) ?? [];
+
           const paidPurchases = purchases.filter(
             (item) => item.payment_status === "paid",
           );
 
-          const totalPurchases = purchases.length;
-          const paidCount = paidPurchases.length;
           const pendingCount = purchases.filter(
             (item) => item.payment_status === "pending",
           ).length;
 
-          const totalRevenue = paidPurchases.reduce(
-            (sum, item) => sum + Number(item.paid_amount || 0),
+          const paidCount = paidPurchases.length;
+
+          const totalFreeDownloads = (freeResources ?? []).reduce(
+            (total, resource) => total + (Number(resource.download_count) || 0),
             0,
           );
 
+          const totalPurchases = paidCount + totalFreeDownloads;
+
+          const totalRevenue = paidPurchases.reduce(
+            (total, item) => total + Number(item.paid_amount || 0),
+            0,
+          );
+
+          const averageOrderValue =
+            paidCount > 0 ? totalRevenue / paidCount : 0;
+
           const byCourseMap = new Map<
             string,
-            { course: string; count: number; revenue: number }
+            { course: string; paidCount: number; freeDownloads: number; revenue: number }
           >();
 
           const bySemesterMap = new Map<
-            string,
-            { semester: number; count: number; revenue: number }
+            number,
+            { semester: number; paidCount: number; freeDownloads: number; revenue: number }
           >();
 
           const byResourceTypeMap = new Map<
             string,
-            { resourceType: string; count: number; revenue: number }
+            {
+              resourceType: string;
+              count: number;
+              revenue: number;
+            }
           >();
 
           const topResourcesMap = new Map<
@@ -93,60 +119,105 @@ export const Route = createFileRoute("/api/admin/dashboard")({
             }
           >();
 
+          // Aggregate successful paid orders.
           for (const item of paidPurchases) {
-            const courseKey = item.course;
-            const semesterKey = String(item.semester);
-            const resourceTypeKey = item.resource_type ?? "UNKNOWN";
-            const resourceSlugKey = item.resource_slug ?? item.resource_title ?? item.subject_name ?? `purchase-${item.id}`;
+            const course = item.course || "Unknown";
+            const semester = Number(item.semester) || 0;
+            const amount = Number(item.paid_amount) || 0;
 
-            const courseEntry = byCourseMap.get(courseKey) ?? {
-              course: courseKey,
+            const resourceType = item.resource_type || "UNKNOWN";
+
+            const resourceTypeEntry = byResourceTypeMap.get(resourceType) ?? {
+              resourceType,
               count: 0,
               revenue: 0,
             };
-            courseEntry.count += 1;
-            courseEntry.revenue += Number(item.paid_amount || 0);
-            byCourseMap.set(courseKey, courseEntry);
 
-            const semesterEntry = bySemesterMap.get(semesterKey) ?? {
-              semester: item.semester,
-              count: 0,
-              revenue: 0,
-            };
-            semesterEntry.count += 1;
-            semesterEntry.revenue += Number(item.paid_amount || 0);
-            bySemesterMap.set(semesterKey, semesterEntry);
+            resourceTypeEntry.count += 1;
+            resourceTypeEntry.revenue += amount;
 
-            const typeEntry = byResourceTypeMap.get(resourceTypeKey) ?? {
-              resourceType: resourceTypeKey,
-              count: 0,
-              revenue: 0,
-            };
-            typeEntry.count += 1;
-            typeEntry.revenue += Number(item.paid_amount || 0);
-            byResourceTypeMap.set(resourceTypeKey, typeEntry);
+            byResourceTypeMap.set(resourceType, resourceTypeEntry);
 
-            const resourceEntry = topResourcesMap.get(resourceSlugKey) ?? {
-              resourceSlug: item.resource_slug ?? "",
+            const resourceSlug = item.resource_slug || `purchase-${item.id}`;
+
+            const topResourceEntry = topResourcesMap.get(resourceSlug) ?? {
+              resourceSlug,
               resourceTitle: item.resource_title ?? item.subject_name ?? "Untitled",
-              resourceType: resourceTypeKey,
-              course: item.course,
-              semester: item.semester,
+              resourceType: item.resource_type ?? "UNKNOWN",
+              course,
+              semester,
               count: 0,
               revenue: 0,
             };
-            resourceEntry.count += 1;
-            resourceEntry.revenue += Number(item.paid_amount || 0);
-            topResourcesMap.set(resourceSlugKey, resourceEntry);
+
+            topResourceEntry.count += 1;
+            topResourceEntry.revenue += amount;
+
+            topResourcesMap.set(resourceSlug, topResourceEntry);
+
+            const courseEntry = byCourseMap.get(course) ?? {
+              course,
+              paidCount: 0,
+              freeDownloads: 0,
+              revenue: 0,
+            };
+
+            courseEntry.paidCount += 1;
+            courseEntry.revenue += amount;
+            byCourseMap.set(course, courseEntry);
+
+            const semesterEntry = bySemesterMap.get(semester) ?? {
+              semester,
+              paidCount: 0,
+              freeDownloads: 0,
+              revenue: 0,
+            };
+
+            semesterEntry.paidCount += 1;
+            semesterEntry.revenue += amount;
+            bySemesterMap.set(semester, semesterEntry);
           }
 
-          const byCourse = Array.from(byCourseMap.values()).sort(
-            (a, b) => b.count - a.count,
-          );
+          // Aggregate free downloads.
+          for (const resource of freeResources ?? []) {
+            const course = resource.course || "Unknown";
+            const semester = Number(resource.semester) || 0;
+            const downloads = Number(resource.download_count) || 0;
 
-          const bySemester = Array.from(bySemesterMap.values()).sort(
-            (a, b) => b.count - a.count,
-          );
+            const courseEntry = byCourseMap.get(course) ?? {
+              course,
+              paidCount: 0,
+              freeDownloads: 0,
+              revenue: 0,
+            };
+
+            courseEntry.freeDownloads += downloads;
+            byCourseMap.set(course, courseEntry);
+
+            const semesterEntry = bySemesterMap.get(semester) ?? {
+              semester,
+              paidCount: 0,
+              freeDownloads: 0,
+              revenue: 0,
+            };
+
+            semesterEntry.freeDownloads += downloads;
+            bySemesterMap.set(semester, semesterEntry);
+          }
+
+          const byCourse = Array.from(byCourseMap.values())
+            .map((item) => ({
+              ...item,
+              totalCount: item.paidCount + item.freeDownloads,
+            }))
+            .sort((a, b) => b.totalCount - a.totalCount);
+
+          const bySemester = Array.from(bySemesterMap.values())
+            .map((item) => ({
+              ...item,
+              totalCount: item.paidCount + item.freeDownloads,
+            }))
+            .sort((a, b) => a.semester - b.semester);
 
           const byResourceType = Array.from(byResourceTypeMap.values()).sort(
             (a, b) => b.count - a.count,
@@ -181,6 +252,7 @@ export const Route = createFileRoute("/api/admin/dashboard")({
             summary: {
               totalPurchases,
               paidCount,
+              freeDownloads: totalFreeDownloads,
               pendingCount,
               totalRevenue,
               averageOrderValue:
